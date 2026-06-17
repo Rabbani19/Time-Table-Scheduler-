@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Timetable - Indian University Scheduler</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .department-card {
+            transition: all 0.3s ease;
+            border-left: 4px solid;
+        }
+        .cs-card { border-left-color: #667eea; }
+        .ee-card { border-left-color: #f093fb; }
+        .me-card { border-left-color: #4facfe; }
+        .ce-card { border-left-color: #43e97b; }
+        .department-card:hover {
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-lg">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">
+                <i class="fas fa-university me-2"></i>भारतीय विश्वविद्यालय Scheduler
+            </a>
+            <div class="navbar-nav">
+                <a class="nav-link" href="/">Home</a>
+                <a class="nav-link active" href="/create_timetable">Create Timetable</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card shadow-lg border-0">
+                    <div class="card-header bg-primary text-white py-4">
+                        <h2 class="card-title mb-0 text-center">
+                            <i class="fas fa-cogs me-2"></i>Configure Timetable Generation
+                        </h2>
+                    </div>
+                    <div class="card-body p-4">
+                        <!-- Department Selection -->
+                        <div class="mb-5">
+                            <h4 class="fw-bold mb-4 text-dark">
+                                <i class="fas fa-building me-2"></i>Select Departments
+                            </h4>
+                            <div class="row g-3" id="departments-container">
+                                {% for dept_name, dept_data in departments.items() %}
+                                <div class="col-md-6">
+                                    <div class="card department-card {{ 'cs-card' if dept_name == 'Computer Science' else 'ee-card' if dept_name == 'Electrical Engineering' else 'me-card' if dept_name == 'Mechanical Engineering' else 'ce-card' }} shadow-sm">
+                                        <div class="card-body">
+                                            <div class="form-check">
+                                                <input class="form-check-input department-checkbox" 
+                                                       type="checkbox" value="{{ dept_name }}" 
+                                                       id="dept-{{ loop.index }}" checked>
+                                                <label class="form-check-label fw-bold text-dark" for="dept-{{ loop.index }}">
+                                                    {{ dept_name }}
+                                                </label>
+                                                <br>
+                                                <small class="text-muted ms-4">HOD: {{ dept_data.hod }}</small>
+                                            </div>
+                                            <div class="mt-2 ms-4">
+                                                <small class="text-muted">
+                                                    {{ dept_data.subjects|length }} subjects • 
+                                                    {{ dept_data.subjects|selectattr('type', 'equalto', 'Lab')|list|length }} labs •
+                                                    {{ dept_data.preferred_rooms|length }} preferred rooms
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Faculty Information -->
+                        <div class="mb-5">
+                            <h4 class="fw-bold mb-4 text-dark">
+                                <i class="fas fa-chalkboard-teacher me-2"></i>Available Faculty
+                            </h4>
+                            <div class="row g-2">
+                                {% for lecturer in lecturers %}
+                                <div class="col-md-4 col-lg-3">
+                                    <div class="bg-light p-2 rounded text-center">
+                                        <small class="text-dark fw-bold">{{ lecturer.split(' ')[1] }}</small>
+                                        <br>
+                                        <small class="text-muted">{{ lecturer }}</small>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Algorithm Settings -->
+                        <div class="mb-5">
+                            <h4 class="fw-bold mb-4 text-dark">
+                                <i class="fas fa-sliders-h me-2"></i>Genetic Algorithm Settings
+                            </h4>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold text-dark">
+                                        <i class="fas fa-users me-2"></i>Population Size
+                                    </label>
+                                    <input type="number" class="form-control" id="population-size" 
+                                           value="50" min="20" max="200">
+                                    <small class="text-muted">Number of timetables in each generation</small>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold text-dark">
+                                        <i class="fas fa-sync-alt me-2"></i>Generations
+                                    </label>
+                                    <input type="number" class="form-control" id="generations" 
+                                           value="100" min="50" max="500">
+                                    <small class="text-muted">Number of evolution cycles</small>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold text-dark">
+                                        <i class="fas fa-random me-2"></i>Mutation Rate
+                                    </label>
+                                    <input type="number" class="form-control" id="mutation-rate" 
+                                           value="0.1" step="0.01" min="0.01" max="0.3">
+                                    <small class="text-muted">Probability of random changes (0.01-0.3)</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Generate Button -->
+                        <div class="text-center">
+                            <button id="generate-timetable" class="btn btn-primary btn-lg px-5 py-3 fw-bold">
+                                <i class="fas fa-dna me-2"></i>Run Genetic Algorithm
+                            </button>
+                            
+                            <div id="loading" class="mt-4" style="display: none;">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="mt-2 text-muted fw-bold">
+                                    <i class="fas fa-dna me-2"></i>
+                                    Evolving optimal timetable using Genetic Algorithm...
+                                </p>
+                                <div class="progress mt-3" style="height: 10px;">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                         style="width: 100%"></div>
+                                </div>
+                                <small class="text-muted">This may take a few seconds as the algorithm evolves through generations</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="results-section" class="card shadow-lg border-0 mt-4" style="display: none;">
+                    <div class="card-header bg-success text-white py-3">
+                        <h4 class="card-title mb-0 text-center">
+                            <i class="fas fa-check-circle me-2"></i>Timetable Generated Successfully!
+                        </h4>
+                    </div>
+                    <div class="card-body text-center">
+                        <div id="results-message" class="alert alert-info">
+                            <!-- Results message will appear here -->
+                        </div>
+                        <a href="/results" class="btn btn-success btn-lg me-3">
+                            <i class="fas fa-eye me-2"></i>View Detailed Timetable
+                        </a>
+                        <button class="btn btn-outline-primary btn-lg" onclick="location.reload()">
+                            <i class="fas fa-redo me-2"></i>Generate Another
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('generate-timetable').addEventListener('click', function() {
+            const generateBtn = this;
+            const loadingDiv = document.getElementById('loading');
+            const resultsSection = document.getElementById('results-section');
+            const resultsMessage = document.getElementById('results-message');
+
+            // Collect selected departments
+            const selectedDepartments = Array.from(document.querySelectorAll('.department-checkbox:checked'))
+                .map(cb => cb.value);
+
+            if (selectedDepartments.length === 0) {
+                alert('Please select at least one department');
+                return;
+            }
+
+            // Collect algorithm parameters
+            const constraints = {
+                algorithm: {
+                    population_size: parseInt(document.getElementById('population-size').value),
+                    generations: parseInt(document.getElementById('generations').value),
+                    mutation_rate: parseFloat(document.getElementById('mutation-rate').value)
+                }
+            };
+
+            // Show loading
+            generateBtn.disabled = true;
+            loadingDiv.style.display = 'block';
+
+            // Send request to genetic algorithm
+            fetch('/generate_timetable', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    departments: selectedDepartments,
+                    constraints: constraints
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                loadingDiv.style.display = 'none';
+                generateBtn.disabled = false;
+
+                if (data.success) {
+                    resultsMessage.innerHTML = `
+                        <h5 class="alert-heading">Genetic Algorithm Completed!</h5>
+                        <p class="mb-2"><strong>Fitness Score:</strong> ${data.fitness.toFixed(2)}%</p>
+                        <p class="mb-2"><strong>Generations Evolved:</strong> ${data.stats.total_generations}</p>
+                        <p class="mb-0"><strong>Sessions Scheduled:</strong> ${data.stats.total_sessions}</p>
+                        <hr>
+                        <p class="mb-0 small">${data.message}</p>
+                    `;
+                    resultsSection.style.display = 'block';
+                    resultsSection.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            })
+            .catch(error => {
+                loadingDiv.style.display = 'none';
+                generateBtn.disabled = false;
+                alert('Error: ' + error);
+            });
+        });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

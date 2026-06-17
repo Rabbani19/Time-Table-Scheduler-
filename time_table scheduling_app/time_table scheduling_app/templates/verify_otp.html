@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="card-title mb-0">
+                    <i class="fas fa-shield-alt"></i> OTP Verification
+                </h4>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">We've sent a 5-digit OTP to your email address. Please enter it below to verify your account.</p>
+                
+                <form method="POST">
+                    <div class="mb-3">
+                        <label for="otp" class="form-label">Enter OTP</label>
+                        <input type="text" class="form-control" id="otp" name="otp" 
+                               pattern="[0-9]{5}" maxlength="5" required 
+                               placeholder="Enter 5-digit OTP">
+                        <div class="form-text">OTP is valid for 10 minutes</div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-check-circle"></i> Verify OTP
+                    </button>
+                </form>
+                
+                <div class="text-center mt-3">
+                    <p>Didn't receive OTP? <a href="{{ url_for('register') }}">Register again</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

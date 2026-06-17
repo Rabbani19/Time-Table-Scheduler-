@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HOD Dashboard - University Scheduler</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            background: #2c3e50;
+            color: white;
+            min-height: 100vh;
+            padding: 0;
+        }
+        .sidebar .nav-link {
+            color: white;
+            padding: 15px 20px;
+            border-bottom: 1px solid #34495e;
+        }
+        .sidebar .nav-link:hover {
+            background: #34495e;
+        }
+        .sidebar .nav-link.active {
+            background: #667eea;
+        }
+        .main-content {
+            padding: 20px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .welcome-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+        }
+        .tab-content {
+            padding: 20px 0;
+        }
+        .quick-action-card {
+            height: 100%;
+        }
+        .form-control-sm {
+            font-size: 0.875rem;
+        }
+        .data-overview {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 sidebar">
+                <div class="p-3">
+                    <h4>University Scheduler</h4>
+                    <p class="text-muted small">HOD Panel - {{ session.department }}</p>
+                </div>
+                <nav class="nav flex-column">
+                    <a class="nav-link active" href="#dashboard">
+                        <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+                    </a>
+                    <a class="nav-link" href="#faculty">
+                        <i class="fas fa-chalkboard-teacher me-2"></i>Faculty
+                    </a>
+                    <a class="nav-link" href="#subjects">
+                        <i class="fas fa-book me-2"></i>Subjects
+                    </a>
+                    <a class="nav-link" href="#timetable">
+                        <i class="fas fa-calendar-alt me-2"></i>Timetable
+                    </a>
+                    <a class="nav-link" href="{{ url_for('logout') }}">
+                        <i class="fas fa-sign-out-alt me-2"></i>Logout
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-9 col-lg-10 main-content">
+                <!-- Welcome Header -->
+                <div class="welcome-header">
+                    <h2>Welcome, {{ session.name }}!</h2>
+                    <p class="mb-0">HOD Dashboard - {{ session.department }} Department</p>
+                    <small>Manage your department's faculty, subjects, and timetables</small>
+                </div>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Quick Stats -->
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <i class="fas fa-chalkboard-teacher fa-2x text-primary mb-2"></i>
+                            <h4>{{ faculties|length if faculties else 0 }}</h4>
+                            <p class="text-muted">Faculty Members</p>
+                            <small class="text-muted">In your department</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <i class="fas fa-book fa-2x text-success mb-2"></i>
+                            <h4>{{ subjects|length if subjects else 0 }}</h4>
+                            <p class="text-muted">Subjects</p>
+                            <small class="text-muted">Assigned to faculty</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <i class="fas fa-building fa-2x text-warning mb-2"></i>
+                            <h4>{{ rooms|length if rooms else 0 }}</h4>
+                            <p class="text-muted">Available Rooms</p>
+                            <small class="text-muted">Theory & Labs</small>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stat-card text-center">
+                            <i class="fas fa-calendar-check fa-2x text-info mb-2"></i>
+                            <h4>{{ faculty_timetables|length if faculty_timetables else 0 }}</h4>
+                            <p class="text-muted">Scheduled Classes</p>
+                            <small class="text-muted">In current timetable</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timetable Generation -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="stat-card">
+                            <h4><i class="fas fa-magic me-2"></i>Generate Timetable</h4>
+                            <p class="text-muted">Create optimal timetable using advanced genetic algorithm</p>
+                            
+                            <!-- Data Validation -->
+                            <div class="row mb-3">
+                                <div class="col-md-4">
+                                    <button id="validateBtn" class="btn btn-info w-100">
+                                        <i class="fas fa-check-circle me-1"></i>Validate Data First
+                                    </button>
+                                </div>
+                                <div class="col-md-8">
+                                    <div id="validationResult"></div>
+                                </div>
+                            </div>
+
+                            <!-- Generation Parameters -->
+                            <form id="generateTimetableForm">
+                                <div class="row g-3 align-items-end">
+                                    <div class="col-md-3">
+                                        <label class="form-label">Population Size</label>
+                                        <input type="number" class="form-control form-control-sm" name="population_size" value="100" min="50" max="500" required>
+                                        <small class="text-muted">Larger = Better results, slower</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Generations</label>
+                                        <input type="number" class="form-control form-control-sm" name="generations" value="500" min="100" max="1000" required>
+                                        <small class="text-muted">More iterations = Better optimization</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Mutation Rate</label>
+                                        <input type="number" class="form-control form-control-sm" name="mutation_rate" value="0.1" step="0.01" min="0.01" max="0.5" required>
+                                        <small class="text-muted">Higher = More diversity</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <button type="submit" class="btn btn-success w-100">
+                                            <i class="fas fa-play me-1"></i>Generate Timetable
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                            <div id="generationResult" class="mt-3"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="stat-card quick-action-card">
+                            <h5><i class="fas fa-plus-circle me-2"></i>Add Faculty Member</h5>
+                            <p class="text-muted small">Register new faculty in your department</p>
+                            <form method="POST" action="{{ url_for('hod_add_faculty') }}">
+                                <div class="mb-2">
+                                    <input type="text" class="form-control form-control-sm" name="name" placeholder="Full Name" required>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="email" class="form-control form-control-sm" name="email" placeholder="Email Address" required>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="password" class="form-control form-control-sm" name="password" placeholder="Password" required>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100">
+                                    <i class="fas fa-user-plus me-1"></i>Add Faculty
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card quick-action-card">
+                            <h5><i class="fas fa-book me-2"></i>Add Subject</h5>
+                            <p class="text-muted small">Create new subject and assign to faculty</p>
+                            <form method="POST" action="{{ url_for('hod_add_subject') }}">
+                                <div class="mb-2">
+                                    <input type="text" class="form-control form-control-sm" name="code" placeholder="Subject Code" required>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="text" class="form-control form-control-sm" name="name" placeholder="Subject Name" required>
+                                </div>
+                                <div class="mb-2">
+                                    <select class="form-select form-select-sm" name="type" required>
+                                        <option value="">Subject Type</option>
+                                        <option value="Theory">Theory</option>
+                                        <option value="Lab">Lab</option>
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="number" class="form-control form-control-sm" name="hours" placeholder="Hours/Week" min="1" max="10" required>
+                                </div>
+                                <div class="mb-2">
+                                    <select class="form-select form-select-sm" name="faculty_id" required>
+                                        <option value="">Assign Faculty</option>
+                                        {% if faculties %}
+                                            {% for faculty in faculties %}
+                                                <option value="{{ faculty.id }}">{{ faculty.name }} ({{ faculty.email }})</option>
+                                            {% endfor %}
+                                        {% else %}
+                                            <option value="" disabled>No faculty available</option>
+                                        {% endif %}
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100" {% if not faculties %}disabled{% endif %}>
+                                    <i class="fas fa-plus me-1"></i>Add Subject
+                                </button>
+                                {% if not faculties %}
+                                <small class="text-danger">Add faculty first to assign subjects</small>
+                                {% endif %}
+                            </form>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card quick-action-card">
+                            <h5><i class="fas fa-building me-2"></i>Add Room</h5>
+                            <p class="text-muted small">Register new classroom or lab</p>
+                            <form method="POST" action="{{ url_for('hod_add_room') }}">
+                                <div class="mb-2">
+                                    <input type="text" class="form-control form-control-sm" name="room_number" placeholder="Room Number (e.g., 101, G005, Lab A)" required>
+                                </div>
+                                <div class="mb-2">
+                                    <input type="number" class="form-control form-control-sm" name="capacity" placeholder="Capacity" min="10" max="200" required>
+                                </div>
+                                <div class="mb-2">
+                                    <select class="form-select form-select-sm" name="room_type" required>
+                                        <option value="">Room Type</option>
+                                        <option value="Theory">Theory Classroom</option>
+                                        <option value="Lab">Laboratory</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm w-100">
+                                    <i class="fas fa-plus me-1"></i>Add Room
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Overview -->
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="stat-card">
+                            <h5><i class="fas fa-chalkboard-teacher me-2"></i>Faculty Overview</h5>
+                            {% if faculties %}
+                            <div class="table-responsive data-overview">
+                                <table class="table table-sm table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Email</th>
+                                            <th>Subjects</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for faculty in faculties %}
+                                        <tr>
+                                            <td>{{ faculty.name }}</td>
+                                            <td><small>{{ faculty.email }}</small></td>
+                                            <td>
+                                                <span class="badge bg-info">
+                                                    {{ faculty.subjects|length if faculty.subjects else 0 }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                {% if faculty.is_active %}
+                                                    <span class="badge bg-success">Active</span>
+                                                {% else %}
+                                                    <span class="badge bg-danger">Inactive</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                No faculty members registered yet. Add faculty above.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card">
+                            <h5><i class="fas fa-book me-2"></i>Subjects Overview</h5>
+                            {% if subjects %}
+                            <div class="table-responsive data-overview">
+                                <table class="table table-sm table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Name</th>
+                                            <th>Type</th>
+                                            <th>Faculty</th>
+                                            <th>Hours</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for subject in subjects %}
+                                        <tr>
+                                            <td><strong>{{ subject.code }}</strong></td>
+                                            <td>{{ subject.name }}</td>
+                                            <td>
+                                                {% if subject.type == 'Lab' %}
+                                                    <span class="badge bg-warning">Lab</span>
+                                                {% else %}
+                                                    <span class="badge bg-info">Theory</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ subject.faculty.name if subject.faculty else 'Unassigned' }}</td>
+                                            <td>{{ subject.hours_per_week }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                No subjects created yet. Add subjects above.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="stat-card">
+                            <h5><i class="fas fa-building me-2"></i>Rooms Overview</h5>
+                            {% if rooms %}
+                            <div class="table-responsive data-overview">
+                                <table class="table table-sm table-striped">
+                                    <thead>
+                                        <tr>
+                                            <th>Room No</th>
+                                            <th>Type</th>
+                                            <th>Capacity</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for room in rooms %}
+                                        <tr>
+                                            <td><strong>{{ room.room_number }}</strong></td>
+                                            <td>
+                                                {% if room.room_type == 'Lab' %}
+                                                    <span class="badge bg-warning">Lab</span>
+                                                {% else %}
+                                                    <span class="badge bg-info">Theory</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ room.capacity }}</td>
+                                            <td>
+                                                {% if room.is_active %}
+                                                    <span class="badge bg-success">Active</span>
+                                                {% else %}
+                                                    <span class="badge bg-danger">Inactive</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                No rooms available yet. Add rooms above.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Current Timetable Status -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="stat-card">
+                            <h4><i class="fas fa-calendar-check me-2"></i>Current Timetable Status</h4>
+                            {% if faculty_timetables %}
+                            <div class="alert alert-success">
+                                <i class="fas fa-check-circle me-2"></i>
+                                <strong>Timetable is generated!</strong> 
+                                There are {{ faculty_timetables|length }} scheduled classes in the current timetable.
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>Faculty Teaching Load</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Faculty</th>
+                                                    <th>Classes</th>
+                                                    <th>Hours/Week</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% set faculty_teaching = {} %}
+                                                {% for timetable in faculty_timetables %}
+                                                    {% set faculty_name = timetable.faculty.name %}
+                                                    {% if faculty_name not in faculty_teaching %}
+                                                        {% set _ = faculty_teaching.update({faculty_name: {'count': 0, 'hours': 0}}) %}
+                                                    {% endif %}
+                                                    {% set _ = faculty_teaching[faculty_name].update({
+                                                        'count': faculty_teaching[faculty_name].count + 1,
+                                                        'hours': faculty_teaching[faculty_name].hours + 1
+                                                    }) %}
+                                                {% endfor %}
+                                                
+                                                {% for faculty_name, stats in faculty_teaching.items() %}
+                                                <tr>
+                                                    <td>{{ faculty_name }}</td>
+                                                    <td><span class="badge bg-primary">{{ stats.count }}</span></td>
+                                                    <td><span class="badge bg-success">{{ stats.hours }}</span></td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>Room Utilization</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Room</th>
+                                                    <th>Classes</th>
+                                                    <th>Type</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% set room_usage = {} %}
+                                                {% for timetable in faculty_timetables %}
+                                                    {% set room_name = timetable.room %}
+                                                    {% if room_name not in room_usage %}
+                                                        {% set _ = room_usage.update({room_name: {'count': 0, 'type': 'Lab' if 'Lab' in room_name else 'Theory'}}) %}
+                                                    {% endif %}
+                                                    {% set _ = room_usage[room_name].update({
+                                                        'count': room_usage[room_name].count + 1
+                                                    }) %}
+                                                {% endfor %}
+                                                
+                                                {% for room_name, stats in room_usage.items() %}
+                                                <tr>
+                                                    <td>{{ room_name }}</td>
+                                                    <td><span class="badge bg-primary">{{ stats.count }}</span></td>
+                                                    <td>
+                                                        {% if stats.type == 'Lab' %}
+                                                            <span class="badge bg-warning">Lab</span>
+                                                        {% else %}
+                                                            <span class="badge bg-info">Theory</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle me-2"></i>
+                                <strong>No timetable generated yet.</strong> 
+                                Use the form above to generate a new timetable for your department.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- View Timetables -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="stat-card">
+                            <h4><i class="fas fa-calendar-alt me-2"></i>View Timetables</h4>
+                            <p class="text-muted">Access generated timetables and results</p>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a href="{{ url_for('hod_view_faculty_timetable') }}" class="btn btn-outline-primary">
+                                    <i class="fas fa-user-tie me-1"></i>Faculty Timetables
+                                </a>
+                                <a href="{{ url_for('hod_view_class_timetable') }}" class="btn btn-outline-success">
+                                    <i class="fas fa-users me-1"></i>Class Timetables
+                                </a>
+                                <a href="{{ url_for('results') }}" class="btn btn-outline-info">
+                                    <i class="fas fa-chart-bar me-1"></i>Generation Results
+                                </a>
+                                <a href="#" class="btn btn-outline-warning" onclick="refreshData()">
+                                    <i class="fas fa-sync-alt me-1"></i>Refresh Data
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Validation
+        document.getElementById('validateBtn').addEventListener('click', function() {
+            const btn = this;
+            const originalText = btn.innerHTML;
+            
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Validating...';
+            btn.disabled = true;
+            
+            fetch('/hod/validate_data')
+                .then(response => response.json())
+                .then(data => {
+                    const resultDiv = document.getElementById('validationResult');
+                    if (data.success) {
+                        resultDiv.innerHTML = '<div class="alert alert-success"><i class="fas fa-check-circle me-2"></i><strong>All data is valid!</strong> You can generate the timetable.</div>';
+                    } else {
+                        let errorHtml = '<div class="alert alert-danger"><i class="fas fa-exclamation-triangle me-2"></i><strong>Validation Errors:</strong><ul class="mb-0">';
+                        data.errors.forEach(error => {
+                            errorHtml += `<li>${error}</li>`;
+                        });
+                        errorHtml += '</ul></div>';
+                        resultDiv.innerHTML = errorHtml;
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('validationResult').innerHTML = 
+                        '<div class="alert alert-danger"><i class="fas fa-times-circle me-2"></i>Error validating data. Please try again.</div>';
+                })
+                .finally(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                });
+        });
+
+        // Timetable Generation
+        document.getElementById('generateTimetableForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const form = this;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Generating...';
+            submitBtn.disabled = true;
+            
+            const formData = new FormData(form);
+            const data = Object.fromEntries(formData);
+            
+            // Convert numeric values
+            data.population_size = parseInt(data.population_size);
+            data.generations = parseInt(data.generations);
+            data.mutation_rate = parseFloat(data.mutation_rate);
+            
+            fetch('/hod/generate_timetable', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(data => {
+                const resultDiv = document.getElementById('generationResult');
+                if (data.success) {
+                    resultDiv.innerHTML = `<div class="alert alert-success">
+                        <h5><i class="fas fa-check-circle me-2"></i>Success!</h5>
+                        <p>${data.message}</p>
+                        <p><strong>Fitness Score:</strong> ${data.fitness.toFixed(2)}%</p>
+                        <p><strong>Emails Sent:</strong> ${data.emails_sent} faculty members</p>
+                        <div class="mt-3">
+                            <a href="{{ url_for('results') }}" class="btn btn-primary me-2">
+                                <i class="fas fa-eye me-1"></i>View Timetable
+                            </a>
+                            <a href="{{ url_for('hod_view_faculty_timetable') }}" class="btn btn-outline-primary">
+                                <i class="fas fa-user-tie me-1"></i>Faculty View
+                            </a>
+                        </div>
+                    </div>`;
+                } else {
+                    resultDiv.innerHTML = `<div class="alert alert-danger">
+                        <h5><i class="fas fa-times-circle me-2"></i>Error!</h5>
+                        <p>${data.error}</p>
+                    </div>`;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                document.getElementById('generationResult').innerHTML = 
+                    '<div class="alert alert-danger"><i class="fas fa-times-circle me-2"></i>An error occurred during timetable generation.</div>';
+            })
+            .finally(() => {
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            });
+        });
+
+        // Refresh data function
+        function refreshData() {
+            window.location.reload();
+        }
+
+        // Add form validation
+        document.addEventListener('DOMContentLoaded', function() {
+            const forms = document.querySelectorAll('form');
+            forms.forEach(form => {
+                form.addEventListener('submit', function(e) {
+                    const requiredFields = form.querySelectorAll('[required]');
+                    let valid = true;
+                    
+                    requiredFields.forEach(field => {
+                        if (!field.value.trim()) {
+                            valid = false;
+                            field.classList.add('is-invalid');
+                        } else {
+                            field.classList.remove('is-invalid');
+                        }
+                    });
+                    
+                    if (!valid) {
+                        e.preventDefault();
+                        // Show error message
+                        const alertDiv = document.createElement('div');
+                        alertDiv.className = 'alert alert-danger alert-dismissible fade show mt-3';
+                        alertDiv.innerHTML = `
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            Please fill in all required fields.
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        `;
+                        form.appendChild(alertDiv);
+                    }
+                });
+            });
+        });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

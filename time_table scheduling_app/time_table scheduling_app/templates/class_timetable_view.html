@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Class Timetables - University Scheduler</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+        }
+        .timetable-container {
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        .timetable-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .timetable-table th {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            vertical-align: middle;
+            padding: 12px;
+            border: 1px solid #dee2e6;
+            font-weight: bold;
+        }
+        .timetable-table td {
+            text-align: center;
+            vertical-align: middle;
+            padding: 15px;
+            border: 1px solid #dee2e6;
+            min-width: 120px;
+        }
+        .day-header {
+            background: #2c3e50;
+            color: white;
+            font-weight: bold;
+        }
+        .break-slot {
+            background: #f8f9fa;
+            font-style: italic;
+            color: #6c757d;
+            font-weight: bold;
+        }
+        .room-header {
+            background: #495057;
+            color: white;
+            font-weight: bold;
+        }
+        .session-card {
+            background: #e3f2fd;
+            border-radius: 5px;
+            padding: 8px;
+            margin: 5px 0;
+            border-left: 3px solid #2196f3;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+        .session-card.lab {
+            background: #fff3e0;
+            border-left-color: #ff9800;
+        }
+        .session-card.break {
+            background: #f8f9fa;
+            border-left-color: #6c757d;
+            font-weight: bold;
+        }
+        .year-section {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        .empty-slot {
+            background: #f8f9fa;
+            color: #6c757d;
+            font-style: italic;
+        }
+        .room-title {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #4e54c8;
+            letter-spacing: 0.01rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-4">
+        <!-- Header -->
+        <div class="header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h2><i class="fas fa-users me-2"></i>Class Timetable - {{ session.department }}</h2>
+                    <p class="mb-0">Complete class schedule with room allocations</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="{{ url_for('hod_dashboard') }}" class="btn btn-light me-2">
+                        <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
+                    </a>
+                    <a href="{{ url_for('logout') }}" class="btn btn-outline-light">
+                        <i class="fas fa-sign-out-alt me-1"></i>Logout
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Class Timetable -->
+        {% for year in unique_years %}
+        <div class="row">
+            <div class="col-12">
+                <div class="year-section">
+                    <h4 class="mb-0"><i class="fas fa-graduation-cap me-2"></i>{{ year }} - {{ session.department }}</h4>
+                </div>
+                
+                <div class="timetable-container">
+                    <table class="timetable-table">
+                        <thead>
+                            <tr>
+                                <th class="day-header">Day/Time</th>
+                                {% for time_slot in time_slots %}
+                                <th>{{ time_slot }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for day in days %}
+                            <tr>
+                                <td class="day-header"><strong>{{ day }}</strong></td>
+                                {% for time_slot in time_slots %}
+                                <td>
+                                    {% if time_slot == break_slots.tea_break %}
+                                        <div class="session-card break">
+                                            TEA BREAK
+                                        </div>
+                                    {% elif time_slot == break_slots.lunch_break %}
+                                        <div class="session-card break">
+                                            LUNCH BREAK
+                                        </div>
+                                    {% else %}
+                                        {# --- Collect all sessions for this cell --- #}
+                                        {% set sessions = [] %}
+                                        {% for room in rooms %}
+                                            {% for timetable in class_timetables %}
+                                                {% if timetable.year == year and timetable.day == day and timetable.time_slot == time_slot and timetable.room == room.room_number %}
+                                                    {% set _ = sessions.append({'timetable': timetable, 'room': room}) %}
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endfor %}
+                                        {% if sessions %}
+                                            {% for s in sessions %}
+                                                <div class="session-card {% if s.room.room_type == 'Lab' %}lab{% endif %}">
+                                                    <span class="room-title">{{ s.room.room_number }} ({{ s.room.room_type }})</span><br>
+                                                    <strong>{{ s.timetable.subject_code }}</strong><br>
+                                                    <small>{{ s.timetable.subject_name }}</small><br>
+                                                    <small class="text-muted">{{ s.timetable.faculty_name }}</small>
+                                                </div>
+                                            {% endfor %}
+                                        {% else %}
+                                            <div class="empty-slot">-</div>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Detailed Schedule -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Detailed Class Schedule</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Year</th>
+                                        <th>Day</th>
+                                        <th>Time Slot</th>
+                                        <th>Subject</th>
+                                        <th>Faculty</th>
+                                        <th>Room</th>
+                                        <th>Type</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for timetable in class_timetables %}
+                                    <tr>
+                                        <td><strong>{{ timetable.year }}</strong></td>
+                                        <td>{{ timetable.day }}</td>
+                                        <td>{{ timetable.time_slot }}</td>
+                                        <td>
+                                            <strong>{{ timetable.subject_code }}</strong><br>
+                                            <small>{{ timetable.subject_name }}</small>
+                                        </td>
+                                        <td>{{ timetable.faculty_name }}</td>
+                                        <td>{{ timetable.room }}</td>
+                                        <td>
+                                            {% if 'Lab' in timetable.room %}
+                                                <span class="badge bg-warning">Lab</span>
+                                            {% else %}
+                                                <span class="badge bg-info">Theory</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if not class_timetables %}
+        <div class="row">
+            <div class="col-12">
+                <div class="alert alert-info text-center">
+                    <h4><i class="fas fa-info-circle me-2"></i>No Class Timetables Generated</h4>
+                    <p class="mb-0">No class timetables have been generated yet. Please generate the timetable first from the HOD dashboard.</p>
+                    <a href="{{ url_for('hod_dashboard') }}" class="btn btn-primary mt-3">
+                        <i class="fas fa-magic me-1"></i>Generate Timetable
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Schedule - Genetic Scheduler</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Create Your Schedule</h1>
+            <a href="/" class="btn btn-secondary">← Back to Home</a>
+        </header>
+
+        <div class="schedule-creator">
+            <div class="tasks-section">
+                <h2>Add Tasks</h2>
+                <div id="tasks-container">
+                    <div class="task-item" data-task-id="1">
+                        <input type="text" class="task-name" placeholder="Task name" value="Meeting">
+                        <select class="task-priority">
+                            <option value="3">High Priority</option>
+                            <option value="2" selected>Medium Priority</option>
+                            <option value="1">Low Priority</option>
+                        </select>
+                        <select class="task-duration">
+                            <option value="1">1 hour</option>
+                            <option value="2">2 hours</option>
+                            <option value="3">3 hours</option>
+                        </select>
+                        <button type="button" class="btn btn-danger remove-task">Remove</button>
+                    </div>
+                </div>
+                <button type="button" id="add-task" class="btn btn-secondary">+ Add Task</button>
+            </div>
+
+            <div class="constraints-section">
+                <h2>Constraints</h2>
+                <div class="constraint-item">
+                    <label>
+                        <input type="checkbox" id="avoid-conflicts" checked>
+                        Avoid scheduling conflicts
+                    </label>
+                </div>
+                <div class="constraint-item">
+                    <label>
+                        <input type="checkbox" id="respect-priorities" checked>
+                        Respect task priorities
+                    </label>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button id="generate-schedule" class="btn btn-primary">Generate Schedule</button>
+                <div id="loading" class="loading hidden">
+                    <div class="spinner"></div>
+                    <span>Optimizing schedule with genetic algorithm...</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="results-section" class="hidden">
+            <h2>Generated Schedule</h2>
+            <div id="schedule-output"></div>
+            <button id="save-schedule" class="btn btn-success">Save Schedule</button>
+        </div>
+    </div>
+
+    <script>
+        let taskId = 2;
+
+        document.getElementById('add-task').addEventListener('click', function() {
+            const tasksContainer = document.getElementById('tasks-container');
+            const newTask = document.createElement('div');
+            newTask.className = 'task-item';
+            newTask.setAttribute('data-task-id', taskId);
+            newTask.innerHTML = `
+                <input type="text" class="task-name" placeholder="Task name" value="Task ${taskId}">
+                <select class="task-priority">
+                    <option value="3">High Priority</option>
+                    <option value="2" selected>Medium Priority</option>
+                    <option value="1">Low Priority</option>
+                </select>
+                <select class="task-duration">
+                    <option value="1">1 hour</option>
+                    <option value="2">2 hours</option>
+                    <option value="3">3 hours</option>
+                </select>
+                <button type="button" class="btn btn-danger remove-task">Remove</button>
+            `;
+            tasksContainer.appendChild(newTask);
+            taskId++;
+        });
+
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('remove-task')) {
+                if (document.querySelectorAll('.task-item').length > 1) {
+                    e.target.closest('.task-item').remove();
+                }
+            }
+        });
+
+        document.getElementById('generate-schedule').addEventListener('click', function() {
+            const tasks = [];
+            document.querySelectorAll('.task-item').forEach(item => {
+                const name = item.querySelector('.task-name').value;
+                const priority = parseInt(item.querySelector('.task-priority').value);
+                const duration = parseInt(item.querySelector('.task-duration').value);
+                
+                tasks.push({
+                    id: item.getAttribute('data-task-id'),
+                    name: name,
+                    priority: priority,
+                    duration: duration
+                });
+            });
+
+            const constraints = {
+                avoid_conflicts: document.getElementById('avoid-conflicts').checked,
+                respect_priorities: document.getElementById('respect-priorities').checked
+            };
+
+            const loading = document.getElementById('loading');
+            const generateBtn = document.getElementById('generate-schedule');
+            
+            loading.classList.remove('hidden');
+            generateBtn.disabled = true;
+
+            fetch('/generate_schedule', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    tasks: tasks,
+                    constraints: constraints
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                loading.classList.add('hidden');
+                generateBtn.disabled = false;
+
+                if (data.success) {
+                    displaySchedule(data.schedule, data.fitness);
+                } else {
+                    alert('Error generating schedule: ' + data.error);
+                }
+            })
+            .catch(error => {
+                loading.classList.add('hidden');
+                generateBtn.disabled = false;
+                alert('Error generating schedule: ' + error);
+            });
+        });
+
+        function displaySchedule(schedule, fitness) {
+            const resultsSection = document.getElementById('results-section');
+            const scheduleOutput = document.getElementById('schedule-output');
+            
+            let html = `<div class="fitness-score">Fitness Score: ${fitness.toFixed(2)}%</div>`;
+            html += '<div class="schedule-table"><table><thead><tr><th>Time Slot</th>';
+            
+            // Add days as headers
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+            days.forEach(day => {
+                html += `<th>${day}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+            
+            // Add time slots
+            const timeSlots = [
+                '09:00-10:00', '10:00-11:00', '11:00-12:00', 
+                '12:00-13:00', '13:00-14:00', '14:00-15:00', 
+                '15:00-16:00', '16:00-17:00'
+            ];
+            
+            timeSlots.forEach(slot => {
+                html += `<tr><td class="time-slot">${slot}</td>`;
+                days.forEach(day => {
+                    const task = schedule[`${day}, ${slot}`] || schedule[`('${day}', '${slot}')`];
+                    if (task) {
+                        const priorityClass = task.priority === 3 ? 'high-priority' : 
+                                            task.priority === 2 ? 'medium-priority' : 'low-priority';
+                        html += `<td class="scheduled-task ${priorityClass}">${task.name}</td>`;
+                    } else {
+                        html += '<td class="empty-slot">-</td>';
+                    }
+                });
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table></div>';
+            
+            scheduleOutput.innerHTML = html;
+            resultsSection.classList.remove('hidden');
+        }
+
+        document.getElementById('save-schedule').addEventListener('click', function() {
+            alert('Schedule saved successfully!');
+        });
+    </script>
+</body>
+</html>

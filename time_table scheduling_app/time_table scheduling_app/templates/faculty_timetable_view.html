@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Timetables - University Scheduler</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+        }
+        .timetable-table {
+            background: rgb(28, 22, 22);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        .timetable-table th {
+            background: #2c3e50;
+            color: white;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .timetable-table td {
+            text-align: center;
+            vertical-align: middle;
+            padding: 15px;
+        }
+        .time-slot-header {
+            background: #34495e;
+            color: white;
+            font-weight: bold;
+        }
+        .break-slot {
+            background: #f8f9fa;
+            font-style: italic;
+            color: #6c757d;
+        }
+        .faculty-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            border-left: 4px solid #667eea;
+        }
+        .session-card {
+            background: #e3f2fd;
+            border-radius: 5px;
+            padding: 8px;
+            margin: 2px 0;
+            border-left: 3px solid #2196f3;
+            font-size: 0.85rem;
+        }
+        .session-card.lab {
+            background: #fff3e0;
+            border-left-color: #ff9800;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-4">
+        <!-- Header -->
+        <div class="header">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h2><i class="fas fa-user-tie me-2"></i>Faculty Timetables - {{ session.department }}</h2>
+                    <p class="mb-0">View all faculty schedules and teaching assignments</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="{{ url_for('hod_dashboard') }}" class="btn btn-light me-2">
+                        <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
+                    </a>
+                    <a href="{{ url_for('logout') }}" class="btn btn-outline-light">
+                        <i class="fas fa-sign-out-alt me-1"></i>Logout
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Faculty Summary -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Faculty Teaching Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Faculty Name</th>
+                                        <th>Total Classes</th>
+                                        <th>Theory Classes</th>
+                                        <th>Lab Classes</th>
+                                        <th>Hours/Week</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for faculty_name, stats in faculty_stats.items() %}
+                                    <tr>
+                                        <td><strong>{{ faculty_name }}</strong></td>
+                                        <td>{{ stats.total }}</td>
+                                        <td>{{ stats.theory }}</td>
+                                        <td>{{ stats.lab }}</td>
+                                        <td>{{ stats.hours }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Individual Faculty Timetables -->
+        {% for faculty_name in unique_faculties %}
+        <div class="row">
+            <div class="col-12">
+                <div class="faculty-card">
+                    <h4><i class="fas fa-user-tie me-2"></i>{{ faculty_name }}</h4>
+                    <p class="text-muted">Teaching Schedule</p>
+                    
+                    <div class="timetable-table">
+                        <table class="table table-bordered mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Time Slot</th>
+                                    {% for day in days %}
+                                    <th>{{ day }}</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for time_slot in time_slots %}
+                                <tr>
+                                    <td class="time-slot-header">{{ time_slot }}</td>
+                                    {% for day in days %}
+                                    <td>
+                                        {% for timetable in faculty_timetables %}
+                                            {% if timetable.faculty.name == faculty_name and timetable.day == day and timetable.time_slot == time_slot %}
+                                                <div class="session-card {% if 'Lab' in timetable.room %}lab{% endif %}">
+                                                    <strong>{{ timetable.subject_code }}</strong><br>
+                                                    <small>{{ timetable.subject_name }}</small><br>
+                                                    <small class="text-muted">
+                                                        {{ timetable.room }}<br>
+                                                        {{ timetable.department }}
+                                                    </small>
+                                                </div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </td>
+                                    {% endfor %}
+                                </tr>
+                                {% endfor %}
+                                
+                                <!-- Break Slots -->
+                                <tr>
+                                    <td class="time-slot-header">Break</td>
+                                    {% for day in days %}
+                                    <td class="break-slot">
+                                        {{ break_slots.tea_break }} - Tea Break<br>
+                                        {{ break_slots.lunch_break }} - Lunch Break
+                                    </td>
+                                    {% endfor %}
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Detailed Faculty Schedule -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Detailed Faculty Schedule</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Faculty Name</th>
+                                        <th>Subject</th>
+                                        <th>Room</th>
+                                        <th>Day</th>
+                                        <th>Time Slot</th>
+                                        <th>Type</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for timetable in faculty_timetables %}
+                                    <tr>
+                                        <td><strong>{{ timetable.faculty.name }}</strong></td>
+                                        <td>
+                                            <strong>{{ timetable.subject_code }}</strong><br>
+                                            <small>{{ timetable.subject_name }}</small>
+                                        </td>
+                                        <td>{{ timetable.room }}</td>
+                                        <td>{{ timetable.day }}</td>
+                                        <td>{{ timetable.time_slot }}</td>
+                                        <td>
+                                            {% if 'Lab' in timetable.room %}
+                                                <span class="badge bg-warning">Lab</span>
+                                            {% else %}
+                                                <span class="badge bg-info">Theory</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if not faculty_timetables %}
+        <div class="row">
+            <div class="col-12">
+                <div class="alert alert-info text-center">
+                    <h4><i class="fas fa-info-circle me-2"></i>No Timetables Generated</h4>
+                    <p class="mb-0">No faculty timetables have been generated yet. Please generate the timetable first from the HOD dashboard.</p>
+                    <a href="{{ url_for('hod_dashboard') }}" class="btn btn-primary mt-3">
+                        <i class="fas fa-magic me-1"></i>Generate Timetable
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
